@@ -1,0 +1,6 @@
+MapReduce splits a big job into many small tasks
+Each map task turns lines into key and value pairs
+Each reduce task combines the values of one key
+If a worker fails the task is given to another worker
+If a worker is slow a backup task is started
+The first task to commit wins and the other is rejected
