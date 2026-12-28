@@ -66,7 +66,7 @@ Tasks may *execute* more than once; their *effect* is applied once.
 | 3 | Streaming ingestion | `ingest.py` |
 | 4 | Worker nodes | `worker.py` |
 | 5 | Coordinator, recovery, stragglers | `coordinator.py` |
-| 6 | Dashboard and API | `api.py`, `dashboard.html` |
+| 6 | Dashboard and API | `api.py`, `web/` |
 | 7 | Command line | `cli.py` |
 | 8 | Tests with real crashes | `tests/` |
 | 9 | Measurements | `scripts/benchmark.py` |

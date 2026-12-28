@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamForge</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 4h6v3H1z' fill='%23257de0'/><path d='M9 9h6v3H9z' fill='%23f47230'/><path d='M7 5.5h2v5H7z' fill='%23888'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+<script>const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t;</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#live"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="cold" d="M1 4h6v3H1z"/><path class="mid" d="M7 5.5h2v5H7z"/><path class="hot" d="M9 9h6v3H9z"/></svg>StreamForge</a>
+  <nav aria-label="Pages"><a href="#live">Live cluster</a><a href="#algorithms">Algorithms</a></nav>
+  <span id="status" role="status">Connecting…</span>
+  <button id="theme" class="quiet">Switch theme</button>
+</header>
+
+<main id="live" class="page">
+  <section class="pipeline" aria-label="Live pipeline">
+    <canvas id="flow" aria-hidden="true"></canvas>
+    <div class="stage"><h2>Input</h2><div class="node" id="n-in"><b id="p-rate">–</b><span>records per second</span></div>
+      <div class="node" id="n-coord"><b id="p-leader" class="name">–</b><span id="p-leader-note">coordinator</span></div></div>
+    <div class="stage cold"><h2>Map workers</h2><div id="maps" class="workers"></div></div>
+    <div class="stage hot"><h2>Reduce workers</h2><div id="reduces" class="workers"></div></div>
+    <div class="stage"><h2>Result</h2><div class="node" id="n-out"><b id="p-keys">–</b><span id="p-keys-note">keys in the result</span></div>
+      <div class="node"><b id="p-dups">–</b><span>duplicate commits rejected</span></div></div>
+    <p class="hint">Moving dots are finished tasks, at most 8 per worker each second: blue for map, orange for reduce. Break a worker and watch the others take over.</p>
+  </section>
+
+  <section class="panel start"><h2>Start a job</h2>
+    <form id="form">
+      <label>Algorithm<select id="f-job"></select></label>
+      <label>Input<select id="f-type"><option value="generator">Synthetic data</option><option value="file">File in data folder</option><option value="redis">Live stream</option></select></label>
+      <label data-for="generator">Records<input id="f-count" type="number" min="0" value="300000"><small>0 = endless</small></label>
+      <label data-for="generator">Per second<input id="f-rate" type="number" min="0" value="10000"><small>0 = as fast as possible</small></label>
+      <label data-for="file" class="wide">File<select id="f-path"></select></label>
+      <label data-for="redis" class="wide">Stream name<input id="f-name" value="clicks"></label>
+      <label>Partitions<input id="f-parts" type="number" min="1" max="64" value="4"></label>
+      <button class="main">Start job</button>
+      <p id="error" role="alert"></p>
+    </form></section>
+
+  <section class="panel jobs"><h2>Jobs</h2><div id="jobs"></div></section>
+
+  <section class="panel results"><h2 id="res-title">Result</h2><div id="results"></div></section>
+  <section class="panel events"><h2>What happened</h2><ol id="events"></ol></section>
+
+  <section class="panel half"><h2>Records mapped per second</h2><svg id="rate" role="img" aria-label="Records mapped per second, last two minutes"></svg></section>
+  <section class="panel half"><h2>Unfinished tasks</h2><div class="legend"><span><i class="cold"></i>Map</span><span><i class="hot"></i>Reduce</span></div><svg id="queue" role="img" aria-label="Unfinished map and reduce tasks, last two minutes"></svg></section>
+</main>
+
+<main id="algorithms" class="page" hidden>
+  <section class="intro"><h1>Follow your own words through MapReduce</h1>
+    <p>Type a few lines and pick an algorithm. The steps below come from the same Python functions the workers run.</p></section>
+  <section class="panel full">
+    <form id="trace-form">
+      <label class="text">Input, one record per line<textarea id="t-text" rows="5" spellcheck="false"></textarea></label>
+      <div class="controls">
+        <label>Algorithm<select id="t-job"></select></label>
+        <label>Lines per map task<input id="t-lines" type="number" min="1" max="40" value="2"></label>
+        <label>Partitions<input id="t-parts" type="number" min="1" max="6" value="3"></label>
+        <button class="main">Run</button>
+      </div>
+      <p id="t-error" role="alert"></p>
+    </form>
+  </section>
+  <section id="trace" class="trace full" aria-live="polite"></section>
+
+  <section class="intro"><h1>Break a worker, keep the count right</h1>
+    <p>Nine map tasks of 100 records run on three workers, so the right answer is 900. This is a simulation that follows the coordinator’s real rules: dead after 3 s of silence, backup after 2 s.</p></section>
+  <section class="panel full">
+    <div class="controls sim">
+      <fieldset><legend>Worker A</legend><div class="seg" id="s-fault">
+        <label><input type="radio" name="fault" value="none">Healthy</label><label><input type="radio" name="fault" value="crash">Crashes</label>
+        <label><input type="radio" name="fault" value="freeze" checked>Freezes for 6 s</label><label><input type="radio" name="fault" value="slow">Turns slow</label></div></fieldset>
+      <fieldset><legend>Commit</legend><div class="seg">
+        <label><input type="radio" name="commit" value="atomic" checked>Atomic (Lua)</label><label><input type="radio" name="commit" value="naive">Save, then acknowledge</label></div></fieldset>
+      <fieldset><legend>Backups</legend><div class="seg">
+        <label><input type="radio" name="backup" value="on" checked>On</label><label><input type="radio" name="backup" value="off">Off</label></div></fieldset>
+    </div>
+    <div class="verdict"><div><b id="s-count">0</b><span>records counted</span></div><p id="s-verdict"></p></div>
+    <svg id="lanes" role="img" aria-label="Timeline of tasks on three workers"></svg>
+    <div class="legend"><span><i class="block cold"></i>Counted</span><span><i class="block hot"></i>Second copy, counted</span><span><i class="block reject"></i>Rejected duplicate</span><span><i class="block bad"></i>Lost or counted twice</span></div>
+    <div class="play"><button id="s-play" class="main">Play</button><label>Time<input id="s-time" type="range" min="0" step="0.1"></label><output id="s-now"></output></div>
+    <ol id="s-events"></ol>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<script type="module" src="/static/live.js"></script>
+<script type="module" src="/static/algorithms.js"></script>
+</body>
+</html>

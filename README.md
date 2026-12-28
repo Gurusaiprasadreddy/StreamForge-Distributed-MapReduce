@@ -14,7 +14,13 @@ docker compose up -d redis
 python -m streamforge up --map 4 --reduce 2
 ```
 
-Open http://127.0.0.1:8000. In a second terminal:
+Open http://127.0.0.1:8000. The site has two pages:
+
+- **Live cluster**: the pipeline, jobs, results and events, with buttons that break workers on purpose.
+- **Algorithms**: runs the real map, shuffle and reduce code on your own text, and simulates failures with and
+  without atomic commits.
+
+In a second terminal:
 
 ```powershell
 python -m streamforge submit wordcount --file data/sample.txt --wait
@@ -52,6 +58,7 @@ Add a map function and an entry in `JOBS` in `streamforge/jobs.py`. The reduce f
 
 ```powershell
 python -m pytest                    # wipes Redis database 15
+node tests/simulator.test.mjs       # needs Node.js
 python scripts/benchmark.py         # wipes Redis database 14, takes about 90 s
 ```
 

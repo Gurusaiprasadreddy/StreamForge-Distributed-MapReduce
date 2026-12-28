@@ -1,17 +1,21 @@
 """HTTP API and dashboard. Has no login, so it should only listen on this computer."""
 import json
+import zlib
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import config
-from .jobs import JOBS
-from .store import CONNECTION_ERRORS, Store
+from .jobs import JOBS, trace
+from .store import CONNECTION_ERRORS, Store, partition_of
 
+WEB = Path(__file__).parent / "web"
 app = FastAPI(title="StreamForge")
+app.mount("/static", StaticFiles(directory=WEB), name="static")
 store = Store()
 
 
@@ -37,6 +41,13 @@ class Injection(BaseModel):
     command: str = Field(pattern=r"^(crash|normal|(slow|freeze):\d+(\.\d+)?)$")
 
 
+class TraceInput(BaseModel):
+    job: str
+    text: str = Field(max_length=4000)
+    lines_per_task: int = Field(1, ge=1, le=40)
+    partitions: int = Field(3, ge=1, le=6)
+
+
 for error in CONNECTION_ERRORS:
     @app.exception_handler(error)
     def redis_down(_request, _exc):
@@ -45,7 +56,7 @@ for error in CONNECTION_ERRORS:
 
 @app.get("/")
 def dashboard():
-    return FileResponse(Path(__file__).parent / "dashboard.html")
+    return FileResponse(WEB / "index.html")
 
 
 @app.get("/api/state")
@@ -68,10 +79,32 @@ def options():
 
 
 @app.get("/api/jobs/{job_id}/results")
-def results(job_id: str, top: int = 12):
+def results(job_id: str, top: int = 10):
+    """The largest keys, split into groups when values of different kinds must not share one scale."""
     data = store.results(job_id)
-    best = sorted(data.items(), key=lambda kv: (-kv[1], kv[0]))[:max(top, 1)]
-    return {"keys": len(data), "top": [{"key": k, "value": v} for k, v in best]}
+    job = JOBS.get(store.job(job_id).get("job"))
+    groups = {}
+    for key, value in sorted(data.items(), key=lambda kv: (-kv[1], kv[0])):
+        group, name = key.split(" ", 1) if job and job.grouped and " " in key else ("", key)
+        rows = groups.setdefault(group, [])
+        if len(rows) < max(top, 1):
+            rows.append({"key": name, "value": value})
+    return {"keys": len(data), "groups": [{"name": g, "rows": r} for g, r in sorted(groups.items())]}
+
+
+@app.post("/api/trace")
+def trace_job(body: TraceInput):
+    """Run the real map, partition and reduce code on a few lines and return every step."""
+    if body.job not in JOBS:
+        raise HTTPException(422, "Unknown job type")
+    lines = [line for line in body.text.splitlines() if line.strip()]
+    if not 1 <= len(lines) <= 40:
+        raise HTTPException(422, "Enter between 1 and 40 lines")
+    if body.job == "factors" and any(len(line.strip()) > 12 for line in lines):
+        raise HTTPException(422, "Use numbers of at most 12 digits")
+    out = trace(JOBS[body.job], lines, body.lines_per_task, body.partitions, partition_of)
+    out["crc"] = {k: zlib.crc32(k.encode()) for k in out["partition"]}
+    return out
 
 
 @app.post("/api/jobs")
