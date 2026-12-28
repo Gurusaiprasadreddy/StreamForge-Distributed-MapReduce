@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -20,14 +21,30 @@ def cmd_up(a):
     cmds = [me + ["coordinator"] for _ in range(a.coordinators)]
     cmds += [me + ["worker", "--role", "map"] for _ in range(a.map)]
     cmds += [me + ["worker", "--role", "reduce"] for _ in range(a.reduce)]
-    cmds.append(me + ["api", "--port", str(a.port)])
-    procs = [subprocess.Popen(c) for c in cmds]
+    api = subprocess.Popen(me + ["api", "--port", str(a.port)])
     print(f"\nDashboard: http://127.0.0.1:{a.port}   (Ctrl+C stops everything)\n", flush=True)
     try:
-        while True:
-            time.sleep(1)
+        keep_running(cmds, threading.Event())
     except KeyboardInterrupt:
         pass
+    finally:
+        api.terminate()
+
+
+def keep_running(cmds, stop):
+    """Run every command and replace the ones that die, so a job never waits forever for a lost worker.
+
+    The delay is longer than the heartbeat timeout: the failure is detected and recovered first.
+    """
+    procs, due = [subprocess.Popen(c) for c in cmds], {}
+    try:
+        while not stop.wait(0.25):
+            for i, p in enumerate(procs):
+                if p.poll() is None:
+                    continue
+                if time.monotonic() >= due.setdefault(i, time.monotonic() + config.RESTART_S):
+                    procs[i] = subprocess.Popen(cmds[i])
+                    del due[i]
     finally:
         for p in procs:
             p.terminate()

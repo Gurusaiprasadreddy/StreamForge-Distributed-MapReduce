@@ -7,6 +7,7 @@ DATA_DIR = Path(os.getenv("SF_DATA", Path(__file__).resolve().parent.parent / "d
 
 HEARTBEAT_S = float(os.getenv("SF_HEARTBEAT", "0.5"))     # how often a worker says "alive"
 WORKER_TTL_S = float(os.getenv("SF_WORKER_TTL", "3"))     # silence that counts as dead
+RESTART_S = float(os.getenv("SF_RESTART", "5"))            # "up" replaces a dead node after this long
 LEASE_S = float(os.getenv("SF_LEASE", "3"))               # coordinator leader lease
 MAX_ATTEMPTS = int(os.getenv("SF_MAX_ATTEMPTS", "4"))
 STRAGGLER_FACTOR = float(os.getenv("SF_STRAGGLER_FACTOR", "3"))   # x median task time

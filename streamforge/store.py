@@ -75,12 +75,17 @@ class Store:
     def jk(job_id):
         return f"sf:j:{job_id}"
 
+    def now(self) -> float:
+        """Redis time, as the Lua scripts use: the clock of this computer may differ from it."""
+        seconds, micros = self.r.time()
+        return seconds + micros / 1e6
+
     # --- jobs ---
     def submit(self, job: str, source: dict, partitions=4, chunk_lines=500, window_chunks=20, window_s=2.0) -> str:
         job_id = f"{job}-{uuid.uuid4().hex[:6]}"
         with self.r.pipeline() as p:
             p.hset(self.jk(job_id), mapping={
-                "job": job, "source": json.dumps(source), "status": "running", "created": time.time(),
+                "job": job, "source": json.dumps(source), "status": "running", "created": self.now(),
                 "partitions": partitions, "chunk_lines": chunk_lines, "window_chunks": window_chunks,
                 "window_s": window_s, "offset": "0", "window": 0, "windows_done": 0, "ingest_done": 0,
             })

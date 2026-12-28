@@ -28,9 +28,9 @@ function draw(now) {
 }
 
 // ---------- pipeline ----------
-const names = new Map(), counts = {Map: 0, Reduce: 0};      // short names in order of appearance: Map 1, Map 2…
+const names = new Map();                      // short names: the lowest free number, Map 1, Map 2…
 function nameOf(w) {
-  if (!names.has(w.id)) { const kind = w.role === 'reduce' ? 'Reduce' : 'Map'; names.set(w.id, `${kind} ${++counts[kind]}`); }
+  if (!names.has(w.id)) { const kind = w.role === 'reduce' ? 'Reduce' : 'Map'; const used = new Set(names.values()); let n = 1; while (used.has(`${kind} ${n}`)) n++; names.set(w.id, `${kind} ${n}`); }
   return names.get(w.id);
 }
 const isSlow = w => w.alive && +w.slow > 0;
@@ -63,7 +63,7 @@ function updateWorker(e, w) {
 function pipeline(s, rate) {
   const now = Date.now(), ids = new Set(s.workers.map(w => w.id));
   for (const w of before?.workers || []) if (!ids.has(w.id) && !ghosts.has(w.id)) ghosts.set(w.id, {...w, alive: false, task: '', until: now + 15000});
-  for (const [id, g] of ghosts) if (ids.has(id) || g.until < now) ghosts.delete(id);
+  for (const [id, g] of ghosts) if (ids.has(id) || g.until < now) { ghosts.delete(id); if (!ids.has(id)) names.delete(id); }
   const was = new Map((before?.workers || []).map(w => [w.id, +w.done]));
   for (const w of s.workers) w.finished = was.has(w.id) ? Math.max(0, w.done - was.get(w.id)) : 0;
   const all = [...s.workers, ...ghosts.values()].sort((a, b) => a.id < b.id ? -1 : 1);
@@ -74,7 +74,9 @@ function pipeline(s, rate) {
     $(box + '-n').textContent = `${list.filter(w => w.alive).length} alive`;
     if (list.length || !$(box).querySelector('.worker')) $(box).querySelector('.empty')?.remove();
     sync($(box), list, w => w.id, makeWorker, updateWorker);
-    if (!list.length) $(box).replaceChildren(el('p', {className: 'empty'}, 'None running. Start one with ', el('code', {}, `python -m streamforge worker --role ${box === 'maps' ? 'map' : 'reduce'}`)));
+    const alone = !list.some(w => w.alive);
+    for (const g of $(box).querySelectorAll('.gone')) g.textContent = alone ? 'None left, waiting' : 'Others take over';
+    if (!list.length) $(box).replaceChildren(el('p', {className: 'empty'}, 'None running. Tasks wait here until one starts. The up command replaces lost workers after a few seconds. To add one yourself: ', el('code', {}, `python -m streamforge worker --role ${box === 'maps' ? 'map' : 'reduce'}`)));
   }
   const cards = id => [...$(id).querySelectorAll('.worker:not(.dead)')], reducers = cards('reduces');
   for (const w of s.workers) {
@@ -97,15 +99,23 @@ function makeJob(j) {
     el('span', {}, el('span', {className: 'dot'}), el('span', {className: 'word'})), el('div', {className: 'facts'}, el('span', {className: 'f'}), ' ',
       el('button', {type: 'button', className: 'end', onclick: e => { e.stopPropagation(); act(api(`/api/jobs/${encodeURIComponent(j.id)}/stop`, {})); }}, 'End input')));
 }
+// Which kind of worker does a running job need but not have?
+function missing(j) {
+  if (!j || j.status !== 'running' || !before) return '';
+  const alive = role => before.workers.some(w => w.alive && (w.role === role || w.role === 'both'));
+  const open = (a, b) => (+a || 0) < (+b || 0);
+  return open(j.maps_done, j.maps_total) && !alive('map') ? 'map' : open(j.reduces_done, j.reduces_total) && !alive('reduce') ? 'reduce' : '';
+}
 function updateJob(e, j) {
   e.className = 'job' + (j.id === selected ? ' sel' : ''); e.querySelector('.pick').setAttribute('aria-pressed', j.id === selected);
   const [m, r] = e.querySelectorAll('.meter i'), pct = (a, b) => 100 * (a || 0) / (b || 1) + '%';
   m.style.width = pct(j.maps_done, j.maps_total); r.style.width = pct(j.reduces_done, j.reduces_total);
   m.parentNode.title = `Map: ${num(j.maps_done)} of ${num(j.maps_total)} tasks so far`; r.parentNode.title = `Reduce: ${num(j.reduces_done)} of ${num(j.reduces_total)} tasks so far`;
-  e.querySelector('.dot').className = 'dot ' + ({completed: 'good', failed: 'critical'}[j.status] || '');
-  e.querySelector('.word').textContent = j.status;
-  const secs = (j.finished || Date.now() / 1000) - j.created;
-  e.querySelector('.f').textContent = j.status === 'failed' ? j.error : `${num(j.records_done)} records, ${num(secs)} s, ${num(j.windows_done)} windows, ${num(j.retries)} retries, ${num(j.backup_wins)} of ${num(j.backups)} backups won`;
+  const need = missing(j);
+  e.querySelector('.dot').className = 'dot ' + (need ? 'warning' : {completed: 'good', failed: 'critical'}[j.status] || '');
+  e.querySelector('.word').textContent = need ? 'waiting' : j.status;
+  const secs = Math.max(0, (j.finished || Date.now() / 1000) - j.created);
+  e.querySelector('.f').textContent = j.status === 'failed' ? j.error : (need ? `No ${need} worker is alive. ` : '') + `${num(j.records_done)} records, ${num(secs)} s, ${num(j.windows_done)} windows, ${num(j.retries)} retries, ${num(j.backup_wins)} of ${num(j.backups)} backups won`;
   e.querySelector('.end').hidden = j.status !== 'running' || j.ingest_done === '1';
 }
 async function results() {
@@ -114,7 +124,8 @@ async function results() {
   const d = await api(`/api/jobs/${encodeURIComponent(id)}/results`);
   if (id !== selected) return;
   $('res-title').textContent = `Result of ${id}`; $('p-keys').textContent = num(d.keys);
-  if (!d.keys) { $('results').replaceChildren(el('p', {className: 'empty'}, 'The first window has not finished yet.')); return; }
+  const need = missing(before?.jobs.find(j => j.id === id));
+  if (!d.keys) { $('results').replaceChildren(el('p', {className: 'empty'}, need ? `Waiting: no ${need} worker is alive. The job continues as soon as one starts.` : 'The first window has not finished yet.')); return; }
   $('results').querySelector('.empty')?.remove();
   sync($('results'), d.groups, g => 'g' + g.name, g => el('div', {}, el('h3', {hidden: !g.name}, g.name), el('div', {className: 'bars'})), (e, g) => {
     const max = Math.max(...g.rows.map(r => r.value), 1e-9);

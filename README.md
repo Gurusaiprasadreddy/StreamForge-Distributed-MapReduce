@@ -59,6 +59,7 @@ docker compose --profile cluster up --build
 1. Start a job on the dashboard: synthetic data, 200,000 records, 10,000 per second.
 2. Click **Slow** in the row of a map worker. After about 2 s the event log shows a backup, then the late original being rejected.
 3. Click **Kill** on another worker. After 3 s it is declared dead, and any task it held is requeued.
+   After 5 s `up` starts a replacement, so a job continues even if every reduce worker is killed.
 4. **Freeze** a third one while it is working. It is declared dead, returns, and its late commit is rejected.
 5. When the job completes, run `verify`: the result still equals the sequential run.
 
@@ -78,20 +79,21 @@ Results on a 16-thread Windows laptop with Redis in Docker, median of 3 runs. Ev
 
 | Job | Sequential | 1 map worker | 2 | 4 | 8 |
 |---|---|---|---|---|---|
-| `factors` (CPU-heavy) | 4.51 s | 5.39 s | 3.23 s | 2.05 s | **1.45 s (3.1x)** |
-| `wordcount` (light map) | 2.49 s | 2.85 s | - | 2.63 s | - |
+| `factors` (CPU-heavy) | 3.02 s | 4.93 s | 2.65 s | 1.78 s | **1.30 s (2.3x)** |
+| `wordcount` (light map) | 1.56 s | 3.19 s | - | 1.80 s | - |
 
 `wordcount` gains nothing on one machine. Its map is so cheap that one coordinator reading and distributing the
 input is the bottleneck.
 
 | Fault, 4 map workers, single runs | Seconds |
 |---|---|
-| None | 2.67 |
-| One worker crashes mid-task | 3.19 |
-| One worker 8 s slower per task, backups on | 2.51 |
-| One worker 8 s slower per task, backups off | 9.04 |
+| None | 1.93 |
+| One worker crashes mid-task | 2.90 |
+| One worker 8 s slower per task, backups on | 2.70 |
+| One worker 8 s slower per task, backups off | 8.67 |
 
-Differences of about half a second between single runs are noise.
+Differences of about half a second between single runs are noise. The speedup also varies with the load on the
+laptop: another run on the same day gave 2.6x with 8 workers.
 
 ## Security
 

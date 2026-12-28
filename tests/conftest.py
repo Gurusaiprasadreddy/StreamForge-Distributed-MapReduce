@@ -8,7 +8,8 @@ from pathlib import Path
 
 DB = os.getenv("SF_TEST_DB", "15")
 FAST = {"SF_REDIS": os.getenv("SF_TEST_REDIS", f"redis://127.0.0.1:6379/{DB}"), "SF_HEARTBEAT": "0.2",
-        "SF_WORKER_TTL": "1.5", "SF_LEASE": "1.5", "SF_STRAGGLER_MIN": "1", "SF_STRAGGLER_BLIND": "3"}
+        "SF_WORKER_TTL": "1.5", "SF_LEASE": "1.5", "SF_STRAGGLER_MIN": "1", "SF_STRAGGLER_BLIND": "3",
+        "SF_RESTART": "2"}
 os.environ.update(FAST)      # before streamforge.config is imported
 
 import pytest  # noqa: E402

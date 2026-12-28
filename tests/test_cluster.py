@@ -1,10 +1,11 @@
 """Whole clusters of real processes, with real failures. Every result is compared with a sequential run."""
+import sys
 import threading
 
 import pytest
 from conftest import until
 
-from streamforge.cli import differences, sequential, wait
+from streamforge.cli import differences, keep_running, sequential, wait
 from streamforge.config import DATA_DIR
 from streamforge.jobs import JOBS, Job
 from streamforge.store import Store
@@ -121,3 +122,24 @@ def test_normal_bad_user_code_fails_the_job(cluster, store, monkeypatch):
     thread.join(5)
     assert info["status"] == "failed" and "bug in map" in info["error"]
     until(lambda: not list(Store().r.scan_iter("sf:j:*:chunk:*")), "cleanup")
+
+
+def test_normal_every_worker_killed_and_replaced(store):
+    """The "up" command must bring workers back, or the job would wait forever."""
+    me = [sys.executable, "-m", "streamforge"]
+    cmds = [me + ["coordinator"]] + [me + ["worker", "--role", role] for role in ("map", "map", "reduce")]
+    stop = threading.Event()
+    nodes = threading.Thread(target=keep_running, args=(cmds, stop))
+    nodes.start()
+    try:
+        until(lambda: sum(w["alive"] for w in store.workers()) == 3, "workers to start")
+        first = {w["id"] for w in store.workers()}
+        job_id = store.submit("wordcount", gen(60000, rate=10000))
+        until(lambda: int(store.job(job_id).get("reduces_done", 0)) > 0, "the first reduce")
+        for w in first:
+            store.inject(w, "crash")
+        check(store, job_id)
+        assert not first & {w["id"] for w in store.workers() if w["alive"]}
+    finally:
+        stop.set()
+        nodes.join()

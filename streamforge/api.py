@@ -134,5 +134,6 @@ def inject(worker: str, body: Injection):
     if not store.alive(worker):
         raise HTTPException(404, "No such live worker")
     store.inject(worker, body.command)
-    store.event("info", f"Fault injected into {worker}: {body.command}")
+    text = "Slow mode switched off on" if body.command == "normal" else f"Fault injected ({body.command}) into"
+    store.event("info", f"{text} {worker}")
     return {"ok": True}

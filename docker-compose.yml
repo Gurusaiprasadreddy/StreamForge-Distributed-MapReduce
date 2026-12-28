@@ -11,6 +11,7 @@ x-node: &node
     SF_DATA: /data
   volumes: ["./data:/data:ro"]
   depends_on: [redis]
+  restart: on-failure
 
 services:
   redis:

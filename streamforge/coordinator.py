@@ -83,7 +83,7 @@ class Coordinator:
             pass                            # restarted by the next step, from the saved offset
         except Exception as e:
             self.store.r.hset(self.store.jk(job_id), mapping={
-                "status": "failed", "finished": time.time(), "error": f"ingestion: {type(e).__name__}: {e}"})
+                "status": "failed", "finished": self.store.now(), "error": f"ingestion: {type(e).__name__}: {e}"})
 
     # --- fault tolerance ---
     def _recover_dead(self, workers):

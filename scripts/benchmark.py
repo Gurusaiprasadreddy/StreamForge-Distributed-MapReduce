@@ -70,9 +70,12 @@ for job, (lines, _) in WORK.items():
     unique = min(lines, 20_000)
     block = "".join(make_record(job, 1, i) + "\n" for i in range(unique))
     (Path(TMP.name) / f"{job}.txt").write_text(block * (lines // unique), newline="\n")
-    t = time.perf_counter()
-    EXPECTED[job] = sequential({"job": job, "source": json.dumps({"type": "file", "path": f"{job}.txt"})})
-    SEQUENTIAL[job] = time.perf_counter() - t
+    times = []
+    for _ in range(3):
+        t = time.perf_counter()
+        EXPECTED[job] = sequential({"job": job, "source": json.dumps({"type": "file", "path": f"{job}.txt"})})
+        times.append(time.perf_counter() - t)
+    SEQUENTIAL[job] = statistics.median(times)
 
 print("Every run is checked against the sequential result. Seconds are the median of 3 runs.\n")
 print("| Job | Setup | Seconds | Speedup over sequential |\n|---|---|---|---|")

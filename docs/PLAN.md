@@ -51,6 +51,7 @@ Tasks may *execute* more than once; their *effect* is applied once.
 | Failure | Detection | Response |
 |---|---|---|
 | Worker crashes | heartbeat key expires (3 s) | its pending tasks are requeued |
+| Every worker of one kind dies | `up` sees that the process ended | the job waits, `up` starts replacements after 5 s |
 | Worker freezes, then returns | same | late commit is rejected as a duplicate |
 | Worker is slow (straggler) | task runs > 3x the median time | backup copy, first commit wins |
 | `map()`/`reduce()` raises | worker reports it | retried, job fails after 4 attempts |
