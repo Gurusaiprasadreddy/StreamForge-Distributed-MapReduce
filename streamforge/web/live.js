@@ -28,42 +28,72 @@ function draw(now) {
 }
 
 // ---------- pipeline ----------
+const names = new Map(), counts = {Map: 0, Reduce: 0};      // short names in order of appearance: Map 1, Map 2…
+function nameOf(w) {
+  if (!names.has(w.id)) { const kind = w.role === 'reduce' ? 'Reduce' : 'Map'; names.set(w.id, `${kind} ${++counts[kind]}`); }
+  return names.get(w.id);
+}
+const isSlow = w => w.alive && +w.slow > 0;
 function makeWorker(w) {
-  const inject = c => act(api(`/api/workers/${encodeURIComponent(w.id)}/inject`, {command: c}));
-  const slow = el('button', {type: 'button', className: 'b-slow', onclick: () => inject(slow.textContent === 'Slow' ? 'slow:8' : 'normal')});
-  return el('article', {}, el('header', {}, el('strong', {}, w.id), el('span', {className: 'n', title: 'Tasks finished'})), el('p'),
-    el('div', {className: 'acts'}, el('button', {type: 'button', onclick: () => inject('crash')}, 'Kill'), el('button', {type: 'button', onclick: () => inject('freeze:6')}, 'Freeze'), slow));
+  return el('button', {type: 'button', onclick: () => { $('b-worker').value = w.id; breaker(); }},
+    el('span', {className: 'who'}, el('strong', {}, nameOf(w)), el('small', {}, w.id)),
+    el('span', {className: 'state'}), el('span', {className: 'n'}));
 }
 function updateWorker(e, w) {
-  const dead = !w.alive, slow = +w.slow > 0;
-  e.className = 'worker' + (dead ? ' dead' : slow ? ' slowed' : '') + (w.task ? ' busy' : '');
+  const state = !w.alive ? 'dead' : isSlow(w) ? 'slow' : w.task || w.finished ? 'working' : 'idle';
+  e.className = `worker ${state}`;
+  e.title = w.task ? `Working on ${w.task} (window/task)` : '';
+  e.querySelector('.state').textContent = {dead: 'Dead', slow: 'Slow', working: 'Working', idle: 'Idle'}[state];
   e.querySelector('.n').textContent = num(w.done);
-  e.querySelector('p').textContent = dead ? 'Dead. Its tasks go to the others' : (slow ? 'Slowed. ' : '') + (w.task ? `Working on ${w.task}` : 'Waiting for a task');
-  e.querySelector('.acts').hidden = dead;
-  e.querySelector('.b-slow').textContent = slow ? 'Recover' : 'Slow';
 }
+
+// ---------- one control bar to break any worker ----------
+let shown = [];
+function breaker() {
+  const id = $('b-worker').value, w = shown.find(x => x.id === id);
+  document.querySelectorAll('.breaker button').forEach(b => b.disabled = !w?.alive);
+  document.querySelectorAll('.worker').forEach(e => { const on = e.dataset.key === id; e.classList.toggle('sel', on); e.setAttribute('aria-pressed', on); });
+  $('b-slow').textContent = w && isSlow(w) ? 'Back to normal' : 'Slow down';
+  $('b-note').textContent = !w ? 'Pick a worker from the lists above.' : !w.alive ? `${nameOf(w)} is dead. Other workers take over its tasks.` : '';
+}
+$('b-worker').onchange = breaker;
+document.querySelectorAll('.breaker button').forEach(b => b.onclick = () => {
+  const id = $('b-worker').value, w = shown.find(x => x.id === id);
+  const command = b.dataset.do === 'slow' ? (isSlow(w) ? 'normal' : 'slow:8') : b.dataset.do;
+  act(api(`/api/workers/${encodeURIComponent(id)}/inject`, {command}));
+});
+
 function pipeline(s, rate) {
   const now = Date.now(), ids = new Set(s.workers.map(w => w.id));
   for (const w of before?.workers || []) if (!ids.has(w.id) && !ghosts.has(w.id)) ghosts.set(w.id, {...w, alive: false, task: '', until: now + 15000});
   for (const [id, g] of ghosts) if (ids.has(id) || g.until < now) ghosts.delete(id);
+  const was = new Map((before?.workers || []).map(w => [w.id, +w.done]));
+  for (const w of s.workers) w.finished = was.has(w.id) ? Math.max(0, w.done - was.get(w.id)) : 0;
   const all = [...s.workers, ...ghosts.values()].sort((a, b) => a.id < b.id ? -1 : 1);
+  all.forEach(nameOf);
+  all.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'en', {numeric: true}));
   const side = {maps: all.filter(w => w.role !== 'reduce'), reduces: all.filter(w => w.role === 'reduce')};
   for (const [box, list] of Object.entries(side)) {
+    $(box + '-n').textContent = `${list.filter(w => w.alive).length} alive`;
     if (list.length || !$(box).querySelector('.worker')) $(box).querySelector('.empty')?.remove();
     sync($(box), list, w => w.id, makeWorker, updateWorker);
     if (!list.length) $(box).replaceChildren(el('p', {className: 'empty'}, 'None running. Start one with ', el('code', {}, `python -m streamforge worker --role ${box === 'maps' ? 'map' : 'reduce'}`)));
   }
   const cards = id => [...$(id).querySelectorAll('.worker:not(.dead)')], reducers = cards('reduces');
-  const was = new Map((before?.workers || []).map(w => [w.id, +w.done]));
+  const first = !shown.length && all.length, chosen = $('b-worker').value;
+  shown = all;
+  sync($('b-worker'), [{id: ''}, ...all], w => w.id, w => el('option', {value: w.id}), (o, w) => o.textContent = w.id ? nameOf(w) + (w.alive ? '' : ' (dead)') : 'Choose a worker');
+  $('b-worker').value = first ? all[0].id : all.some(w => w.id === chosen) ? chosen : '';
+  breaker();
   for (const w of s.workers) {
-    const finished = was.has(w.id) ? w.done - was.get(w.id) : 0, card = document.querySelector(`[data-key="${CSS.escape(w.id)}"]`);
+    const finished = w.finished, card = document.querySelector(`[data-key="${CSS.escape(w.id)}"]`);
     if (finished <= 0) continue;
     if (w.role === 'reduce') spawn(card, $('n-out'), '--dot-hot', finished);
     else { spawn($('n-in'), card, '--dot-cold', finished); spawn(card, reducers.length ? reducers : $('n-out'), '--dot-cold', finished); }
   }
   $('p-rate').textContent = rate === null ? '–' : num(Math.round(rate));
   $('p-leader').textContent = s.leader || 'No leader';
-  $('p-leader-note').textContent = s.leader ? 'coordinator in charge' : 'input and recovery are paused';
+  $('p-leader-note').textContent = s.leader ? 'Coordinator in charge' : 'Input and recovery are paused';
   $('p-dups').textContent = num(s.jobs.reduce((a, j) => a + (+j.duplicates || 0), 0));
 }
 
@@ -91,7 +121,7 @@ async function results() {
   if (!id) { $('results').replaceChildren(el('p', {className: 'empty'}, 'Start a job and its running result appears here.')); return; }
   const d = await api(`/api/jobs/${encodeURIComponent(id)}/results`);
   if (id !== selected) return;
-  $('res-title').textContent = `Result of ${id}`; $('p-keys').textContent = num(d.keys); $('p-keys-note').textContent = d.keys === 1 ? 'key in the result' : 'keys in the result';
+  $('res-title').textContent = `Result of ${id}`; $('p-keys').textContent = num(d.keys);
   if (!d.keys) { $('results').replaceChildren(el('p', {className: 'empty'}, 'The first window has not finished yet.')); return; }
   $('results').querySelector('.empty')?.remove();
   sync($('results'), d.groups, g => 'g' + g.name, g => el('div', {}, el('h3', {hidden: !g.name}, g.name), el('div', {className: 'bars'})), (e, g) => {

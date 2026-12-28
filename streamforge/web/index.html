@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StreamForge</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 4h6v3H1z' fill='%23257de0'/><path d='M9 9h6v3H9z' fill='%23f47230'/><path d='M7 5.5h2v5H7z' fill='%23888'/></svg>">
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="stylesheet" href="/static/style.css?v=5">
 <script>const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t;</script>
 </head>
 <body>
@@ -19,13 +19,19 @@
 <main id="live" class="page">
   <section class="pipeline" aria-label="Live pipeline">
     <canvas id="flow" aria-hidden="true"></canvas>
-    <div class="stage"><h2>Input</h2><div class="node" id="n-in"><b id="p-rate">–</b><span>records per second</span></div>
-      <div class="node" id="n-coord"><b id="p-leader" class="name">–</b><span id="p-leader-note">coordinator</span></div></div>
-    <div class="stage cold"><h2>Map workers</h2><div id="maps" class="workers"></div></div>
-    <div class="stage hot"><h2>Reduce workers</h2><div id="reduces" class="workers"></div></div>
-    <div class="stage out"><h2>Result</h2><div class="node" id="n-out"><b id="p-keys">–</b><span id="p-keys-note">keys in the result</span></div>
-      <div class="node"><b id="p-dups">–</b><span>duplicate commits rejected</span></div></div>
-    <p class="hint">Moving dots are finished tasks, at most 8 per worker each second: blue for map, orange for reduce. Break a worker and watch the others take over.</p>
+    <div class="stage in"><header><i>1</i><h2>Input</h2></header><p>Lines arrive and are cut into tasks</p>
+      <dl><div id="n-in"><dt>Records per second</dt><dd id="p-rate">–</dd></div>
+      <div><dt id="p-leader-note">Coordinator in charge</dt><dd id="p-leader" class="name">–</dd></div></dl></div>
+    <div class="stage cold"><header><i>2</i><h2>Map workers</h2><span id="maps-n"></span></header><p>Turn each line into key and value pairs</p>
+      <div class="cols" aria-hidden="true"><span>Worker</span><span>Status</span><span>Tasks done</span></div><div id="maps" class="workers"></div></div>
+    <div class="stage hot"><header><i>3</i><h2>Reduce workers</h2><span id="reduces-n"></span></header><p>Combine all values of the same key</p>
+      <div class="cols" aria-hidden="true"><span>Worker</span><span>Status</span><span>Tasks done</span></div><div id="reduces" class="workers"></div></div>
+    <div class="stage out"><header><i>4</i><h2>Result</h2></header><p>One final value for every key</p>
+      <dl><div id="n-out"><dt>Keys in the result</dt><dd id="p-keys">–</dd></div>
+      <div><dt>Duplicates rejected</dt><dd id="p-dups">–</dd></div></dl></div>
+    <div class="breaker"><label for="b-worker">Test a failure on</label><select id="b-worker"></select>
+      <button type="button" data-do="crash">Kill</button><button type="button" data-do="freeze:6">Freeze for 6 s</button><button type="button" data-do="slow" id="b-slow">Slow down</button>
+      <span id="b-note" role="status"></span></div>
   </section>
 
   <section class="panel start"><h2>Start a job</h2>
@@ -87,7 +93,7 @@
   </section>
 </main>
 <div id="tip" hidden></div>
-<script type="module" src="/static/live.js?v=3"></script>
-<script type="module" src="/static/algorithms.js?v=3"></script>
+<script type="module" src="/static/live.js?v=5"></script>
+<script type="module" src="/static/algorithms.js?v=5"></script>
 </body>
 </html>
