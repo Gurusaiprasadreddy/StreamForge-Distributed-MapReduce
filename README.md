@@ -4,6 +4,11 @@ A fault-tolerant distributed streaming MapReduce framework featuring parallel da
 
 The design and the reasoning behind it are in [docs/PLAN.md](docs/PLAN.md).
 
+## Report and slides
+
+- Project report: [PDF](docs/report.pdf), [Word](docs/report.docx)
+- Presentation: [PDF](docs/slides.pdf)
+
 ## Demo video
 
 [![StreamForge demo: map workers slowed, killed and still finishing the job](docs/demo.jpg)](docs/demo.mp4)
