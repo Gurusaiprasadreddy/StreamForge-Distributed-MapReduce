@@ -4,6 +4,13 @@ A fault-tolerant distributed streaming MapReduce framework featuring parallel da
 
 The design and the reasoning behind it are in [docs/PLAN.md](docs/PLAN.md).
 
+## Demo video
+
+[![StreamForge demo: map workers slowed, killed and still finishing the job](docs/demo.jpg)](docs/demo.mp4)
+
+[Watch the demo](docs/demo.mp4). It is a recording of the running system: three workers are broken during a job, and
+the result is then checked against a sequential run.
+
 ## Run it
 
 Needs Python 3.10+ and Docker Desktop (for Redis).
