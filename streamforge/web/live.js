@@ -34,34 +34,31 @@ function nameOf(w) {
   return names.get(w.id);
 }
 const isSlow = w => w.alive && +w.slow > 0;
+const frozen = new Map();                     // worker id -> when its freeze ends
+function inject(id, command) {
+  $('p-error').textContent = '';
+  return api(`/api/workers/${encodeURIComponent(id)}/inject`, {command})
+    .then(() => { if (command === 'freeze:6') frozen.set(id, Date.now() + 6500); return tick(); })
+    .catch(e => $('p-error').textContent = `${names.get(id)}: ${e.message}`);
+}
 function makeWorker(w) {
-  return el('button', {type: 'button', onclick: () => { $('b-worker').value = w.id; breaker(); }},
-    el('span', {className: 'who'}, el('strong', {}, nameOf(w)), el('small', {}, w.id)),
-    el('span', {className: 'state'}), el('span', {className: 'n'}));
+  const name = nameOf(w), button = (text, title, run) => el('button', {type: 'button', title: `${title} ${name}`, onclick: run}, text);
+  const slow = button('Slow', 'Slow down or restore', () => inject(w.id, slow.textContent === 'Slow' ? 'slow:8' : 'normal'));
+  slow.className = 'b-slow';
+  return el('div', {}, el('span', {className: 'who'}, el('strong', {}, name), el('small', {}, w.id)),
+    el('span', {className: 'state'}), el('span', {className: 'n'}),
+    el('span', {className: 'fail'}, button('Kill', 'Kill', () => inject(w.id, 'crash')), button('Freeze', 'Freeze for 6 s:', () => inject(w.id, 'freeze:6')), slow),
+    el('span', {className: 'gone'}, 'Others take over'));
 }
 function updateWorker(e, w) {
-  const state = !w.alive ? 'dead' : isSlow(w) ? 'slow' : w.task || w.finished ? 'working' : 'idle';
+  const state = !w.alive ? 'dead' : frozen.get(w.id) > Date.now() ? 'frozen' : isSlow(w) ? 'slow' : w.task || w.finished ? 'working' : 'idle';
   e.className = `worker ${state}`;
-  e.title = w.task ? `Working on ${w.task} (window/task)` : '';
-  e.querySelector('.state').textContent = {dead: 'Dead', slow: 'Slow', working: 'Working', idle: 'Idle'}[state];
+  e.querySelector('.state').textContent = state[0].toUpperCase() + state.slice(1);
+  e.querySelector('.state').title = w.task ? `On ${w.task} (window/task)` : '';
   e.querySelector('.n').textContent = num(w.done);
+  e.querySelector('.fail').hidden = !w.alive; e.querySelector('.gone').hidden = w.alive;
+  e.querySelector('.b-slow').textContent = isSlow(w) ? 'Normal' : 'Slow';
 }
-
-// ---------- one control bar to break any worker ----------
-let shown = [];
-function breaker() {
-  const id = $('b-worker').value, w = shown.find(x => x.id === id);
-  document.querySelectorAll('.breaker button').forEach(b => b.disabled = !w?.alive);
-  document.querySelectorAll('.worker').forEach(e => { const on = e.dataset.key === id; e.classList.toggle('sel', on); e.setAttribute('aria-pressed', on); });
-  $('b-slow').textContent = w && isSlow(w) ? 'Back to normal' : 'Slow down';
-  $('b-note').textContent = !w ? 'Pick a worker from the lists above.' : !w.alive ? `${nameOf(w)} is dead. Other workers take over its tasks.` : '';
-}
-$('b-worker').onchange = breaker;
-document.querySelectorAll('.breaker button').forEach(b => b.onclick = () => {
-  const id = $('b-worker').value, w = shown.find(x => x.id === id);
-  const command = b.dataset.do === 'slow' ? (isSlow(w) ? 'normal' : 'slow:8') : b.dataset.do;
-  act(api(`/api/workers/${encodeURIComponent(id)}/inject`, {command}));
-});
 
 function pipeline(s, rate) {
   const now = Date.now(), ids = new Set(s.workers.map(w => w.id));
@@ -80,11 +77,6 @@ function pipeline(s, rate) {
     if (!list.length) $(box).replaceChildren(el('p', {className: 'empty'}, 'None running. Start one with ', el('code', {}, `python -m streamforge worker --role ${box === 'maps' ? 'map' : 'reduce'}`)));
   }
   const cards = id => [...$(id).querySelectorAll('.worker:not(.dead)')], reducers = cards('reduces');
-  const first = !shown.length && all.length, chosen = $('b-worker').value;
-  shown = all;
-  sync($('b-worker'), [{id: ''}, ...all], w => w.id, w => el('option', {value: w.id}), (o, w) => o.textContent = w.id ? nameOf(w) + (w.alive ? '' : ' (dead)') : 'Choose a worker');
-  $('b-worker').value = first ? all[0].id : all.some(w => w.id === chosen) ? chosen : '';
-  breaker();
   for (const w of s.workers) {
     const finished = w.finished, card = document.querySelector(`[data-key="${CSS.escape(w.id)}"]`);
     if (finished <= 0) continue;

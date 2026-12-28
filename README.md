@@ -45,8 +45,8 @@ docker compose --profile cluster up --build
 ## Demonstration
 
 1. Start a job on the dashboard: synthetic data, 200,000 records, 10,000 per second.
-2. Click a map worker in the list, then **Slow down** in the bar below it. After about 2 s the event log shows a backup, then the late original being rejected.
-3. Pick another worker and click **Kill**. After 3 s it is declared dead, and any task it held is requeued.
+2. Click **Slow** in the row of a map worker. After about 2 s the event log shows a backup, then the late original being rejected.
+3. Click **Kill** on another worker. After 3 s it is declared dead, and any task it held is requeued.
 4. **Freeze** a third one while it is working. It is declared dead, returns, and its late commit is rejected.
 5. When the job completes, run `verify`: the result still equals the sequential run.
 
