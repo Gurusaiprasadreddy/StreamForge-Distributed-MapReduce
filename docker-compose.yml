@@ -1,0 +1,39 @@
+# Redis only (run the nodes with "python -m streamforge up"):  docker compose up -d redis
+# Every node in its own container:                             docker compose --profile cluster up --build
+name: streamforge
+
+x-node: &node
+  build: .
+  image: streamforge
+  profiles: [cluster]
+  environment:
+    SF_REDIS: redis://redis:6379/0
+    SF_DATA: /data
+  volumes: ["./data:/data:ro"]
+  depends_on: [redis]
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync always
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis:/data"]
+  coordinator:
+    <<: *node
+    command: coordinator
+    deploy: {replicas: 2}
+  map:
+    <<: *node
+    command: worker --role map
+    deploy: {replicas: 4}
+  reduce:
+    <<: *node
+    command: worker --role reduce
+    deploy: {replicas: 2}
+  api:
+    <<: *node
+    command: api --host 0.0.0.0
+    ports: ["127.0.0.1:8000:8000"]
+
+volumes:
+  redis:
