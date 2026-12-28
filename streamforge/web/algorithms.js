@@ -67,18 +67,18 @@ function show() {
   if (!W) return;
   const L = 70, x = s => L + (W - L - 12) * s / Math.max(sim.end, 4), out = [svg('defs', {})];
   const hatch = svg('pattern', {id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'}); hatch.append(svg('rect', {width: 7, height: 7, fill: 'var(--panel)'}), svg('rect', {width: 3, height: 7, fill: 'var(--axis)'})); out[0].append(hatch);
-  for (let s = 0; s <= Math.max(sim.end, 4); s++) out.push(svg('line', {x1: x(s), x2: x(s), y1: 6, y2: 162, stroke: 'var(--grid)'}), svg('text', {x: x(s), y: 180, 'text-anchor': 'middle'}, s + ' s'));
-  ['A', 'B', 'C'].forEach((w, i) => out.push(svg('text', {x: 0, y: 38 + i * 52, style: 'font-size:14px;fill:var(--ink)'}, 'Worker ' + w)));
+  for (let s = 0; s <= Math.max(sim.end, 4); s++) out.push(svg('line', {x1: x(s), x2: x(s), y1: 6, y2: 202, stroke: 'var(--grid)'}), svg('text', {x: x(s), y: 220, 'text-anchor': 'middle'}, s + ' s'));
+  ['A', 'B', 'C'].forEach((w, i) => out.push(svg('text', {x: 0, y: 44 + i * 66, style: 'font-size:14px;fill:var(--ink)'}, 'Worker ' + w)));
   for (const b of sim.bars) {
     if (b.start > t) continue;
-    const y = 14 + 'ABC'.indexOf(b.worker) * 52, end = Math.min(b.end, t), over = b.end <= t, o = over ? b.outcome : 'running';
+    const y = 14 + 'ABC'.indexOf(b.worker) * 66, end = Math.min(b.end, t), over = b.end <= t, o = over ? b.outcome : 'running';
     const fill = {running: 'var(--axis)', counted: b.kind === 'first' ? 'var(--cold)' : 'var(--hot)', rejected: 'url(#hatch)', crash: 'var(--critical)', double: 'var(--critical)'}[o], w = Math.max(1, x(end) - x(b.start) - 2);
     const word = {crash: 'crash', double: 'counted twice', rejected: 'rejected'}[o], text = `${b.task}${word && w > 110 ? ' ' + word : ''}`;
-    const bar = svg('rect', {x: x(b.start), y, width: w, height: 38, rx: 4, fill}); bar.append(svg('title', {}, `Task ${b.task} on worker ${b.worker}, ${b.start.toFixed(1)} to ${end.toFixed(1)} s${word ? ', ' + word : ''}`)); out.push(bar);
-    if (w > 16) { if (o === 'rejected') out.push(svg('rect', {x: x(b.start) + 5, y: y + 9, width: Math.min(w - 10, 12 + text.length * 7.5), height: 20, rx: 3, fill: 'var(--panel)'}));
-      out.push(svg('text', {x: x(b.start) + 10, y: y + 24, style: `font-size:13px;font-weight:600;fill:${['running', 'rejected'].includes(o) ? 'var(--ink)' : '#fff'}`}, text)); }
+    const bar = svg('rect', {x: x(b.start), y, width: w, height: 50, rx: 4, fill}); bar.append(svg('title', {}, `Task ${b.task} on worker ${b.worker}, ${b.start.toFixed(1)} to ${end.toFixed(1)} s${word ? ', ' + word : ''}`)); out.push(bar);
+    if (w > 16) { if (o === 'rejected') out.push(svg('rect', {x: x(b.start) + 5, y: y + 15, width: Math.min(w - 10, 12 + text.length * 7.5), height: 20, rx: 3, fill: 'var(--panel)'}));
+      out.push(svg('text', {x: x(b.start) + 10, y: y + 30, style: `font-size:13px;font-weight:600;fill:${['running', 'rejected'].includes(o) ? 'var(--ink)' : 'var(--bar-ink)'}`}, text)); }
   }
-  out.push(svg('line', {x1: x(t), x2: x(t), y1: 4, y2: 164, stroke: 'var(--ink)', 'stroke-width': 1.5}));
+  out.push(svg('line', {x1: x(t), x2: x(t), y1: 4, y2: 204, stroke: 'var(--ink)', 'stroke-width': 1.5}));
   $('lanes').replaceChildren(...out);
 }
 function stop() { cancelAnimationFrame(playing); playing = 0; $('s-play').textContent = 'Play'; }

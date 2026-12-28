@@ -22,7 +22,7 @@ function draw(now) {
     const a = d.from.getBoundingClientRect(), b = d.to.getBoundingClientRect(), e = t * t * (3 - 2 * t);
     const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
     g.globalAlpha = Math.min(1, t * 6, (1 - t) * 6); g.fillStyle = css.getPropertyValue(d.color);
-    g.beginPath(); g.arc(x1 + (x2 - x1) * t, y1 + (y2 - y1) * e, 4, 0, 7); g.fill();
+    g.beginPath(); g.arc(x1 + (x2 - x1) * t, y1 + (y2 - y1) * e, 5, 0, 7); g.fill();
   }
   if (dots.length) requestAnimationFrame(draw);
 }
@@ -58,8 +58,8 @@ function pipeline(s, rate) {
   for (const w of s.workers) {
     const finished = was.has(w.id) ? w.done - was.get(w.id) : 0, card = document.querySelector(`[data-key="${CSS.escape(w.id)}"]`);
     if (finished <= 0) continue;
-    if (w.role === 'reduce') spawn(card, $('n-out'), '--hot', finished);
-    else { spawn($('n-in'), card, '--cold', finished); spawn(card, reducers.length ? reducers : $('n-out'), '--cold', finished); }
+    if (w.role === 'reduce') spawn(card, $('n-out'), '--dot-hot', finished);
+    else { spawn($('n-in'), card, '--dot-cold', finished); spawn(card, reducers.length ? reducers : $('n-out'), '--dot-cold', finished); }
   }
   $('p-rate').textContent = rate === null ? '–' : num(Math.round(rate));
   $('p-leader').textContent = s.leader || 'No leader';

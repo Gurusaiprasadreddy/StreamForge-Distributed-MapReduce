@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StreamForge</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 4h6v3H1z' fill='%23257de0'/><path d='M9 9h6v3H9z' fill='%23f47230'/><path d='M7 5.5h2v5H7z' fill='%23888'/></svg>">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=3">
 <script>const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t;</script>
 </head>
 <body>
@@ -23,7 +23,7 @@
       <div class="node" id="n-coord"><b id="p-leader" class="name">–</b><span id="p-leader-note">coordinator</span></div></div>
     <div class="stage cold"><h2>Map workers</h2><div id="maps" class="workers"></div></div>
     <div class="stage hot"><h2>Reduce workers</h2><div id="reduces" class="workers"></div></div>
-    <div class="stage"><h2>Result</h2><div class="node" id="n-out"><b id="p-keys">–</b><span id="p-keys-note">keys in the result</span></div>
+    <div class="stage out"><h2>Result</h2><div class="node" id="n-out"><b id="p-keys">–</b><span id="p-keys-note">keys in the result</span></div>
       <div class="node"><b id="p-dups">–</b><span>duplicate commits rejected</span></div></div>
     <p class="hint">Moving dots are finished tasks, at most 8 per worker each second: blue for map, orange for reduce. Break a worker and watch the others take over.</p>
   </section>
@@ -43,10 +43,10 @@
 
   <section class="panel jobs"><h2>Jobs</h2><div id="jobs"></div></section>
 
-  <section class="panel results"><h2 id="res-title">Result</h2><div id="results"></div></section>
   <section class="panel events"><h2>What happened</h2><ol id="events"></ol></section>
+  <section class="panel results"><h2 id="res-title">Result</h2><div id="results"></div></section>
 
-  <section class="panel half"><h2>Records mapped per second</h2><svg id="rate" role="img" aria-label="Records mapped per second, last two minutes"></svg></section>
+  <section class="panel half rate"><h2>Records mapped per second</h2><svg id="rate" role="img" aria-label="Records mapped per second, last two minutes"></svg></section>
   <section class="panel half"><h2>Unfinished tasks</h2><div class="legend"><span><i class="cold"></i>Map</span><span><i class="hot"></i>Reduce</span></div><svg id="queue" role="img" aria-label="Unfinished map and reduce tasks, last two minutes"></svg></section>
 </main>
 
@@ -69,7 +69,7 @@
 
   <section class="intro"><h1>Break a worker, keep the count right</h1>
     <p>Nine map tasks of 100 records run on three workers, so the right answer is 900. This is a simulation that follows the coordinator’s real rules: dead after 3 s of silence, backup after 2 s.</p></section>
-  <section class="panel full">
+  <section class="panel full simpanel">
     <div class="controls sim">
       <fieldset><legend>Worker A</legend><div class="seg" id="s-fault">
         <label><input type="radio" name="fault" value="none">Healthy</label><label><input type="radio" name="fault" value="crash">Crashes</label>
@@ -83,11 +83,11 @@
     <svg id="lanes" role="img" aria-label="Timeline of tasks on three workers"></svg>
     <div class="legend"><span><i class="block cold"></i>Counted</span><span><i class="block hot"></i>Second copy, counted</span><span><i class="block reject"></i>Rejected duplicate</span><span><i class="block bad"></i>Lost or counted twice</span></div>
     <div class="play"><button id="s-play" class="main">Play</button><label>Time<input id="s-time" type="range" min="0" step="0.1"></label><output id="s-now"></output></div>
-    <ol id="s-events"></ol>
+    <div class="log"><h2>What happens</h2><ol id="s-events"></ol></div>
   </section>
 </main>
 <div id="tip" hidden></div>
-<script type="module" src="/static/live.js"></script>
-<script type="module" src="/static/algorithms.js"></script>
+<script type="module" src="/static/live.js?v=3"></script>
+<script type="module" src="/static/algorithms.js?v=3"></script>
 </body>
 </html>
