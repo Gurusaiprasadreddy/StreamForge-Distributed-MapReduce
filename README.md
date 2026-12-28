@@ -1,2 +1,79 @@
 # StreamForge-Distributed-MapReduce
+
 A fault-tolerant distributed streaming MapReduce framework featuring parallel data processing, Redis-based task coordination, atomic acknowledgements, automatic worker failure recovery, straggler detection, speculative execution, and real-time performance monitoring.
+
+The design and the reasoning behind it are in [docs/PLAN.md](docs/PLAN.md).
+
+## Run it
+
+Needs Python 3.10+ and Docker Desktop (for Redis).
+
+```powershell
+pip install -r requirements.txt
+docker compose up -d redis
+python -m streamforge up --map 4 --reduce 2
+```
+
+Open http://127.0.0.1:8000. In a second terminal:
+
+```powershell
+python -m streamforge submit wordcount --file data/sample.txt --wait
+python -m streamforge verify <job-id>      # compare with a plain sequential run
+python -m streamforge worker --role map    # add a worker at any time
+```
+
+Live data from another program:
+
+```powershell
+python -m streamforge submit weblog --stream clicks
+python -m streamforge produce weblog clicks --count 20000 --rate 500
+python -m streamforge stop <job-id>
+```
+
+Every node in its own container (stop `up` first, both use port 8000):
+
+```powershell
+docker compose --profile cluster up --build
+```
+
+## Demonstration
+
+1. Start a job on the dashboard: synthetic data, 200,000 records, 10,000 per second.
+2. **Slow** a map worker. After about 2 s the event log shows a backup, then the late original being rejected.
+3. **Kill** another worker. After 3 s it is declared dead, and any task it held is requeued.
+4. **Freeze** a worker while it is working. It is declared dead, returns, and its late commit is rejected.
+5. When the job completes, run `verify`: the result still equals the sequential run.
+
+## Write your own job
+
+Add a map function and an entry in `JOBS` in `streamforge/jobs.py`. The reduce function must be a sum or a maximum.
+
+## Test and measure
+
+```powershell
+python -m pytest                    # wipes Redis database 15
+python scripts/benchmark.py         # wipes Redis database 14, takes about 90 s
+```
+
+Results on a 16-thread Windows laptop with Redis in Docker, median of 3 runs. Every result matched the sequential run.
+
+| Job | Sequential | 1 map worker | 2 | 4 | 8 |
+|---|---|---|---|---|---|
+| `factors` (CPU-heavy) | 4.51 s | 5.39 s | 3.23 s | 2.05 s | **1.45 s (3.1x)** |
+| `wordcount` (light map) | 2.49 s | 2.85 s | - | 2.63 s | - |
+
+`wordcount` gains nothing on one machine. Its map is so cheap that one coordinator reading and distributing the
+input is the bottleneck.
+
+| Fault, 4 map workers, single runs | Seconds |
+|---|---|
+| None | 2.67 |
+| One worker crashes mid-task | 3.19 |
+| One worker 8 s slower per task, backups on | 2.51 |
+| One worker 8 s slower per task, backups off | 9.04 |
+
+Differences of about half a second between single runs are noise.
+
+## Security
+
+The dashboard and Redis have no login. They listen on this computer only; do not expose them to a network.
