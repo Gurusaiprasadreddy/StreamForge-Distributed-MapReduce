@@ -32,7 +32,9 @@ def test_normal_every_job_type(cluster, store):
     assert (DATA_DIR / "sample.txt").exists()
 
 
-def test_crash_workers_killed_mid_task(cluster, store):
+def test_crash_workers_killed_mid_task(cluster, store, monkeypatch):
+    # Backups off, or one may rescue the task before the worker is declared dead.
+    monkeypatch.setenv("SF_STRAGGLER_MIN", "9999")
     cluster.start("coordinator")
     cluster.workers("both", 4)
     victims = cluster.wait_workers(4)[:2]
